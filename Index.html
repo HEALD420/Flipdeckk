@@ -148,6 +148,13 @@
   .v-thin{background:rgba(243,182,90,.13);color:var(--amber);border:1px solid rgba(243,182,90,.3)}
   .v-walk{background:rgba(246,118,107,.13);color:var(--loss);border:1px solid rgba(246,118,107,.3)}
   .maxim{font-size:12.5px;color:var(--faint);text-align:center;margin-top:4px;font-style:italic}
+  .hint{font-size:11.5px;color:var(--faint);line-height:1.45;margin:-4px 0 14px}
+  .ref{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;
+       background:var(--bg);border:1px solid var(--line);border-radius:11px;margin-bottom:8px}
+  .ref .rn{font-size:14px;font-weight:500}
+  .ref .rc{font-size:9.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.07em;margin-top:2px}
+  .ref .rp{font-weight:700;font-size:14px;color:var(--ink);background:none;padding:4px 8px;border-radius:8px;border:1px solid var(--line-strong)}
+  .ref .rx{color:var(--loss);font-size:20px;line-height:1;padding:0 4px}
 
   /* ---- guide ---- */
   .acc{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
@@ -186,7 +193,8 @@
 
   <nav class="tabs">
     <button class="tab on" data-tab="flips"><span class="dot">▦</span> Flips</button>
-    <button class="tab" data-tab="calc"><span class="dot">≡</span> Calculator</button>
+    <button class="tab" data-tab="scout"><span class="dot">◎</span> Scout</button>
+    <button class="tab" data-tab="calc"><span class="dot">≡</span> Calc</button>
     <button class="tab" data-tab="guide"><span class="dot">✦</span> Guide</button>
   </nav>
 
@@ -201,6 +209,47 @@
         <button class="chip" data-f="Sold">Sold</button>
       </div>
       <div id="flipList"></div>
+    </section>
+
+    <!-- SCOUT -->
+    <section class="panel" id="panel-scout">
+      <div class="calc-card">
+        <h2>Is it a flip?</h2>
+        <p class="sub">Type what you've found and the asking price. It checks against what the thing really resells for, then you can drop the good ones straight into your flips.</p>
+
+        <div class="field"><label>What is it?</label>
+          <input type="text" id="sName" list="refList" placeholder="Start typing… GTX 1660 Super, iPhone 15…">
+          <datalist id="refList"></datalist>
+        </div>
+        <div class="field"><label>Category</label>
+          <select id="sCat"><option>GPU</option><option>Phone</option><option>PC</option><option>Part</option><option>Tools</option><option>Other</option></select>
+        </div>
+        <div class="row2">
+          <div class="field"><label>Asking price (£)</label><input type="number" inputmode="decimal" id="sAsk" placeholder="0"></div>
+          <div class="field"><label>Real resale (£)</label><input type="number" inputmode="decimal" id="sResale" placeholder="auto"></div>
+        </div>
+        <p class="hint">Resale auto-fills if it's in your reference list. Always sanity-check against eBay sold prices.</p>
+
+        <div class="result">
+          <div class="rrow"><span class="rk">Profit if you flip it</span><span class="rv mono" id="sProfit">£0</span></div>
+          <div class="rrow"><span class="rk">Margin on buy</span><span class="rv mono" id="sMargin">0%</span></div>
+          <div class="verdict v-walk" id="sVerdict">Enter an asking price and resale value.</div>
+        </div>
+
+        <div class="actions" style="margin-top:14px">
+          <button class="btn btn-ghost" id="sSaveRef">Save price</button>
+          <button class="btn btn-primary" id="sAdd">Add to flips</button>
+        </div>
+      </div>
+
+      <div class="acc" id="refAcc">
+        <button class="acc-head">Reference prices<span class="ic">+</span></button>
+        <div class="acc-body">
+          <p style="margin-bottom:10px">Your resale estimates — starting ballparks, so edit them as you learn from eBay sold prices. Tap a price to change it.</p>
+          <div id="refList2"></div>
+          <button class="btn btn-ghost" id="addRefBtn" style="margin-top:6px;width:100%">+ Add a reference price</button>
+        </div>
+      </div>
     </section>
 
     <!-- CALCULATOR -->
@@ -298,9 +347,22 @@ const gbp=n=>{const v=Math.round(n);return (v<0?'-£':'£')+Math.abs(v).toLocale
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 
 /* ---------- storage ---------- */
+const SEED=[
+  {name:'iPhone 14 128GB Midnight', cat:'Phone', buy:160, target:200, status:'Bought', sold:null, fees:0,
+   notes:'Battery 80%. At pickup: iCloud/Find My OFF, IMEI check, Face ID works, confirm unlocked.'},
+  {name:'MSI GTX 980 / 970 4GB', cat:'GPU', buy:30, target:60, status:'Watching', sold:null, fees:0,
+   notes:"Seller doesn't know the model. Offer £25-30. See it power on before paying, could be dead."}
+];
 function load(){
-  try{const raw=localStorage.getItem(KEY); if(raw) flips=JSON.parse(raw);}
-  catch(e){ flips=[]; }
+  try{
+    const raw=localStorage.getItem(KEY);
+    if(raw){ flips=JSON.parse(raw); }
+    else if(!localStorage.getItem(KEY+':seeded')){
+      flips=SEED.map((f,i)=>({id:uid(),created:Date.now()-i*1000,...f}));
+      localStorage.setItem(KEY+':seeded','1');
+      try{ localStorage.setItem(KEY, JSON.stringify(flips)); }catch(e){}
+    }
+  }catch(e){ flips=[]; }
   render();
 }
 function save(){
@@ -502,9 +564,121 @@ const GUIDE=[
 $('guide').innerHTML=GUIDE.map(g=>`<div class="acc"><button class="acc-head">${g.t}<span class="ic">+</span></button><div class="acc-body">${g.b}</div></div>`).join('');
 document.querySelectorAll('.acc-head').forEach(h=>h.onclick=()=>h.parentElement.classList.toggle('open'));
 
+/* ---------- reference prices ---------- */
+const KEYR='flipdeck:refs';
+let refs=[];
+const SEED_REFS=[
+  {name:'GTX 1650',cat:'GPU',resale:80},
+  {name:'GTX 1660 Super',cat:'GPU',resale:110},
+  {name:'GTX 1060 6GB',cat:'GPU',resale:75},
+  {name:'GTX 970',cat:'GPU',resale:55},
+  {name:'GTX 980',cat:'GPU',resale:60},
+  {name:'GTX 1070',cat:'GPU',resale:100},
+  {name:'RX 580',cat:'GPU',resale:65},
+  {name:'RX 6600',cat:'GPU',resale:160},
+  {name:'RTX 2070 Super',cat:'GPU',resale:200},
+  {name:'RTX 2080 Super',cat:'GPU',resale:160},
+  {name:'RTX 3060 12GB',cat:'GPU',resale:190},
+  {name:'RTX 3070',cat:'GPU',resale:290},
+  {name:'iPhone 13 128GB',cat:'Phone',resale:250},
+  {name:'iPhone 13 256GB',cat:'Phone',resale:280},
+  {name:'iPhone 14 128GB',cat:'Phone',resale:220},
+  {name:'iPhone 14 Pro 128GB',cat:'Phone',resale:350},
+  {name:'iPhone 15 128GB',cat:'Phone',resale:350},
+  {name:'iPhone 15 Plus 128GB',cat:'Phone',resale:410},
+  {name:'DeWalt 18V Combi Drill',cat:'Tools',resale:80},
+  {name:'Makita 18V Combi Drill',cat:'Tools',resale:80}
+];
+function loadRefs(){
+  try{
+    const raw=localStorage.getItem(KEYR);
+    if(raw){ refs=JSON.parse(raw); }
+    else if(!localStorage.getItem(KEYR+':seeded')){
+      refs=SEED_REFS.map(r=>({id:uid(),...r}));
+      localStorage.setItem(KEYR+':seeded','1');
+      try{ localStorage.setItem(KEYR,JSON.stringify(refs)); }catch(e){}
+    }
+  }catch(e){ refs=[]; }
+  renderRefs();
+}
+function saveRefs(){ try{ localStorage.setItem(KEYR,JSON.stringify(refs)); }catch(e){} renderRefs(); }
+function renderRefs(){
+  $('refList').innerHTML=refs.map(r=>`<option value="${esc(r.name)}"></option>`).join('');
+  const sorted=[...refs].sort((a,b)=>a.name.localeCompare(b.name));
+  $('refList2').innerHTML=sorted.map(r=>`<div class="ref">
+      <div><div class="rn">${esc(r.name)}</div><div class="rc">${r.cat}</div></div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <button class="rp mono" data-edit="${r.id}">${gbp(r.resale)}</button>
+        <button class="rx" data-del="${r.id}">&times;</button>
+      </div></div>`).join('');
+  $('refList2').querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editRef(b.dataset.edit));
+  $('refList2').querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>{ refs=refs.filter(x=>x.id!==b.dataset.del); saveRefs(); });
+}
+function editRef(id){
+  const r=refs.find(x=>x.id===id); if(!r)return;
+  const v=prompt('Resale price for '+r.name+' (£)', r.resale);
+  if(v!==null){ const n=parseFloat(v); if(!isNaN(n)){ r.resale=n; saveRefs(); } }
+}
+$('addRefBtn').onclick=()=>{
+  const name=prompt('Item name'); if(!name)return;
+  const v=prompt('Typical resale price (£)'); const n=parseFloat(v); if(isNaN(n))return;
+  refs.push({id:uid(),name:name.trim(),cat:'Other',resale:n}); saveRefs();
+};
+
+/* ---------- scout (evaluator) ---------- */
+function matchRef(name){
+  if(!name)return null; const q=name.trim().toLowerCase(); if(!q)return null;
+  return refs.find(r=>r.name.toLowerCase()===q)
+      || refs.find(r=>q.includes(r.name.toLowerCase()))
+      || (q.length>4 ? refs.find(r=>r.name.toLowerCase().includes(q)) : null) || null;
+}
+function scout(){
+  const m=matchRef($('sName').value);
+  if(m){
+    if(!$('sResale').value || $('sResale').dataset.auto==='1'){ $('sResale').value=m.resale; $('sResale').dataset.auto='1'; }
+    $('sCat').value=m.cat;
+  }
+  const ask=parseFloat($('sAsk').value)||0;
+  const resale=parseFloat($('sResale').value)||0;
+  const profit=resale-ask;
+  const margin=ask>0?profit/ask*100:0;
+  $('sProfit').textContent=gbp(profit);
+  $('sProfit').className='rv mono '+(profit>=0?'pos':'neg');
+  $('sMargin').textContent=Math.round(margin)+'%';
+  const v=$('sVerdict');
+  if(ask===0||resale===0){ v.className='verdict v-walk'; v.textContent='Enter an asking price and resale value.'; return; }
+  if(profit>=40 || (margin>=30 && profit>=20)){ v.className='verdict v-strong'; v.textContent='Strong flip. Good margin even after fees — chase it.'; }
+  else if(profit>=15){ v.className='verdict v-thin'; v.textContent='Thin. Only worth it if you haggle the price down.'; }
+  else{ v.className='verdict v-walk'; v.textContent='Walk away. Barely any margin once fees and hassle are counted.'; }
+}
+$('sName').addEventListener('input',scout);
+$('sAsk').addEventListener('input',scout);
+$('sResale').addEventListener('input',()=>{ $('sResale').dataset.auto='0'; scout(); });
+$('sResale').dataset.auto='1';
+$('sSaveRef').onclick=()=>{
+  const name=$('sName').value.trim(); const resale=parseFloat($('sResale').value);
+  if(!name||isNaN(resale))return;
+  const ex=refs.find(r=>r.name.toLowerCase()===name.toLowerCase());
+  if(ex){ ex.resale=resale; ex.cat=$('sCat').value; } else { refs.push({id:uid(),name,cat:$('sCat').value,resale}); }
+  saveRefs();
+  $('sSaveRef').textContent='Saved'; setTimeout(()=>{ $('sSaveRef').textContent='Save price'; },1300);
+};
+$('sAdd').onclick=()=>{
+  const name=$('sName').value.trim(); if(!name)return;
+  const ask=parseFloat($('sAsk').value)||0;
+  const resale=parseFloat($('sResale').value);
+  flips.push({id:uid(),created:Date.now(),name,cat:$('sCat').value,buy:ask,
+    target:isNaN(resale)?null:resale,status:'Watching',sold:null,fees:0,
+    notes:'Added from Scout. See it / test it in person before buying.'});
+  save();
+  $('sAdd').textContent='Added to flips'; setTimeout(()=>{ $('sAdd').textContent='Add to flips'; },1500);
+};
+
 /* ---------- go ---------- */
 load();
+loadRefs();
 calc();
+scout();
 </script>
 </body>
 </html>
