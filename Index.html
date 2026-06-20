@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>FlipDeck</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FlipDeck">
+<meta name="theme-color" content="#15110d">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Crect width='180' height='180' rx='40' fill='%2315110d'/%3E%3Ctext x='50%25' y='54%25' font-family='Arial' font-size='96' font-weight='bold' fill='%23ff7a59' text-anchor='middle' dominant-baseline='middle'%3EF%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#15110d; --surface:#1e1812; --surface-2:#2a2218; --raised:#332a1d;
+    --line:rgba(243,237,227,.10); --line-strong:rgba(243,237,227,.18);
+    --ink:#f3ede3; --dim:#b6ab98; --faint:#7c7263;
+    --coral:#ff7a59; --coral-deep:#e8552f;
+    --profit:#5fd38a; --loss:#f6766b; --amber:#f3b65a; --calm:#86a8c9;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--ink);font-family:'Inter',system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  body{max-width:560px;margin:0 auto;min-height:100dvh;padding-bottom:96px;position:relative;overflow-x:hidden}
+  .mono{font-family:'Space Mono',monospace;font-variant-numeric:tabular-nums}
+  h1,h2,h3,.disp{font-family:'Space Grotesk',sans-serif}
+  button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+  input,select,textarea{font-family:inherit;font-size:16px}
+  :focus-visible{outline:2px solid var(--coral);outline-offset:2px;border-radius:6px}
+
+  /* ---- P&L header ---- */
+  .pnl{position:sticky;top:0;z-index:20;background:linear-gradient(180deg,#1a140e 0%,#15110d 100%);
+       border-bottom:1px solid var(--line);padding:18px 20px 14px}
+  .pnl-top{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:2px}
+  .brand{font-weight:700;font-size:15px;letter-spacing:.04em}
+  .brand b{color:var(--coral)}
+  .pnl-tag{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--faint)}
+  .pnl-num{font-size:40px;font-weight:700;line-height:1.1;letter-spacing:-.01em;margin-top:2px}
+  .pnl-label{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint);margin-bottom:1px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px}
+  .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:9px 11px}
+  .stat .k{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--faint)}
+  .stat .v{font-size:16px;font-weight:700;margin-top:3px}
+  .pos{color:var(--profit)} .neg{color:var(--loss)}
+
+  /* ---- tabs ---- */
+  .tabs{position:sticky;top:0;z-index:15;display:flex;gap:4px;padding:10px 16px;background:var(--bg);
+        border-bottom:1px solid var(--line)}
+  .tab{flex:1;padding:9px 0;font-size:13px;font-weight:600;color:var(--dim);border-radius:10px;text-align:center;transition:.15s}
+  .tab.on{background:var(--surface-2);color:var(--ink)}
+  .tab.on .dot{color:var(--coral)}
+
+  main{padding:16px}
+  .panel{display:none}.panel.on{display:block;animation:fade .25s ease}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+
+  /* ---- filter chips ---- */
+  .chips{display:flex;gap:7px;overflow-x:auto;padding-bottom:12px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;padding:6px 13px;font-size:12.5px;font-weight:500;color:var(--dim);
+        background:var(--surface);border:1px solid var(--line);border-radius:999px;white-space:nowrap}
+  .chip.on{color:var(--bg);background:var(--ink);border-color:var(--ink);font-weight:600}
+
+  /* ---- flip cards ---- */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:11px;
+        display:block;width:100%;text-align:left;transition:.15s}
+  .card:active{transform:scale(.99);border-color:var(--line-strong)}
+  .card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:10px}
+  .card-name{font-size:16px;font-weight:600;font-family:'Space Grotesk',sans-serif;line-height:1.25}
+  .cat{display:inline-block;margin-top:5px;font-size:10px;letter-spacing:.06em;text-transform:uppercase;
+       padding:2px 7px;border-radius:6px;background:var(--surface-2);color:var(--dim)}
+  .badge{flex:0 0 auto;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;
+         padding:4px 9px;border-radius:999px}
+  .b-watching{background:rgba(134,168,201,.16);color:var(--calm)}
+  .b-bought{background:rgba(243,182,90,.16);color:var(--amber)}
+  .b-listed{background:rgba(255,122,89,.16);color:var(--coral)}
+  .b-sold{background:rgba(95,211,138,.16);color:var(--profit)}
+  .card-nums{display:flex;align-items:center;gap:8px;font-size:14px}
+  .arrow{color:var(--faint)}
+  .lbl{font-size:10px;color:var(--faint);text-transform:uppercase;letter-spacing:.08em;display:block;margin-bottom:1px}
+  .card-foot{display:flex;justify-content:space-between;align-items:flex-end;margin-top:11px;
+             padding-top:11px;border-top:1px solid var(--line)}
+  .profit-tag{font-size:18px;font-weight:700}
+  .note{font-size:12.5px;color:var(--dim);margin-top:9px;line-height:1.45}
+
+  .empty{text-align:center;padding:54px 24px;color:var(--faint)}
+  .empty h3{font-size:18px;color:var(--ink);margin-bottom:8px}
+  .empty p{font-size:14px;line-height:1.5;max-width:280px;margin:0 auto}
+
+  /* ---- FAB ---- */
+  .fab{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:30;
+       background:var(--coral);color:#2a1208;font-weight:700;font-size:15px;
+       padding:14px 26px;border-radius:999px;box-shadow:0 8px 28px rgba(232,85,47,.4);
+       display:flex;align-items:center;gap:8px;transition:.15s}
+  .fab:active{transform:translateX(-50%) scale(.96)}
+  .fab .plus{font-size:19px;line-height:1}
+
+  /* ---- sheet / form ---- */
+  .scrim{position:fixed;inset:0;z-index:40;background:rgba(8,6,4,.66);backdrop-filter:blur(3px);
+         display:none;align-items:flex-end;justify-content:center}
+  .scrim.on{display:flex;animation:fade .2s}
+  .sheet{width:100%;max-width:560px;max-height:92dvh;overflow-y:auto;background:var(--surface);
+         border-radius:22px 22px 0 0;border-top:1px solid var(--line-strong);padding:8px 20px 28px;
+         animation:up .26s cubic-bezier(.2,.8,.2,1)}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+  .grab{width:38px;height:4px;background:var(--line-strong);border-radius:99px;margin:8px auto 14px}
+  .sheet h2{font-size:20px;margin-bottom:18px}
+  .field{margin-bottom:15px}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--dim);margin-bottom:7px;
+               letter-spacing:.03em}
+  .field input,.field select,.field textarea{width:100%;background:var(--bg);color:var(--ink);
+        border:1px solid var(--line-strong);border-radius:11px;padding:12px 13px}
+  .field textarea{resize:vertical;min-height:62px;font-size:14px;font-family:inherit}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .seg button{padding:10px 0;font-size:12px;font-weight:600;color:var(--dim);background:var(--bg);
+              border:1px solid var(--line-strong);border-radius:10px}
+  .seg button.on{color:var(--bg);font-weight:700}
+  .seg button.on[data-s="Watching"]{background:var(--calm);border-color:var(--calm)}
+  .seg button.on[data-s="Bought"]{background:var(--amber);border-color:var(--amber)}
+  .seg button.on[data-s="Listed"]{background:var(--coral);border-color:var(--coral)}
+  .seg button.on[data-s="Sold"]{background:var(--profit);border-color:var(--profit)}
+  .hide{display:none}
+  .actions{display:flex;gap:10px;margin-top:8px}
+  .btn{flex:1;padding:14px;border-radius:12px;font-size:15px;font-weight:700;text-align:center}
+  .btn-primary{background:var(--coral);color:#2a1208}
+  .btn-ghost{background:var(--surface-2);color:var(--ink)}
+  .btn-danger{background:transparent;color:var(--loss);border:1px solid rgba(246,118,107,.4)}
+  .del-row{margin-top:14px}
+
+  /* ---- calculator ---- */
+  .calc-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px}
+  .calc-card h2{font-size:17px;margin-bottom:4px}
+  .calc-card .sub{font-size:13px;color:var(--dim);margin-bottom:18px;line-height:1.45}
+  .toggle{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-bottom:6px}
+  .toggle button{padding:11px 0;font-size:13px;font-weight:600;color:var(--dim);background:var(--bg);
+                 border:1px solid var(--line-strong);border-radius:11px}
+  .toggle button.on{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:700}
+  .result{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:4px}
+  .rrow{display:flex;justify-content:space-between;align-items:center;padding:7px 0;font-size:14px}
+  .rrow .rk{color:var(--dim)}
+  .rrow.big{border-top:1px solid var(--line);margin-top:6px;padding-top:13px}
+  .rrow.big .rk{font-size:15px;font-weight:600;color:var(--ink)}
+  .rrow.big .rv{font-size:22px;font-weight:700}
+  .verdict{margin-top:14px;padding:13px 15px;border-radius:13px;font-size:14px;font-weight:600;line-height:1.4}
+  .v-strong{background:rgba(95,211,138,.14);color:var(--profit);border:1px solid rgba(95,211,138,.3)}
+  .v-thin{background:rgba(243,182,90,.13);color:var(--amber);border:1px solid rgba(243,182,90,.3)}
+  .v-walk{background:rgba(246,118,107,.13);color:var(--loss);border:1px solid rgba(246,118,107,.3)}
+  .maxim{font-size:12.5px;color:var(--faint);text-align:center;margin-top:4px;font-style:italic}
+
+  /* ---- guide ---- */
+  .acc{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+  .acc-head{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;
+            padding:15px 16px;text-align:left;font-family:'Space Grotesk',sans-serif;font-weight:600;font-size:15px}
+  .acc-head .ic{flex:0 0 auto;color:var(--coral);font-size:20px;transition:transform .2s;font-weight:400}
+  .acc.open .acc-head .ic{transform:rotate(45deg)}
+  .acc-body{display:none;padding:0 16px 16px;font-size:13.5px;line-height:1.6;color:var(--dim)}
+  .acc.open .acc-body{display:block}
+  .acc-body strong{color:var(--ink);font-weight:600}
+  .acc-body ul{list-style:none;margin:6px 0}
+  .acc-body li{position:relative;padding-left:18px;margin-bottom:7px}
+  .acc-body li::before{content:'';position:absolute;left:2px;top:8px;width:5px;height:5px;border-radius:50%;background:var(--coral)}
+  .acc-body .warn{color:var(--loss);font-weight:600}
+  .guide-hero{padding:4px 2px 16px}
+  .guide-hero .eyebrow{font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;color:var(--coral);font-weight:600}
+  .guide-hero h2{font-size:23px;line-height:1.2;margin:8px 0 10px}
+  .guide-hero p{font-size:14px;color:var(--dim);line-height:1.55}
+</style>
+</head>
+<body>
+
+  <header class="pnl">
+    <div class="pnl-top">
+      <span class="brand">FLIP<b>DECK</b></span>
+      <span class="pnl-tag">live ledger</span>
+    </div>
+    <div class="pnl-label">Net profit (sold)</div>
+    <div class="pnl-num mono" id="netProfit">£0</div>
+    <div class="stats">
+      <div class="stat"><div class="k">Tied up</div><div class="v mono" id="tiedUp">£0</div></div>
+      <div class="stat"><div class="k">Realised ROI</div><div class="v mono" id="roi">0%</div></div>
+      <div class="stat"><div class="k">Active</div><div class="v mono" id="active">0</div></div>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab on" data-tab="flips"><span class="dot">▦</span> Flips</button>
+    <button class="tab" data-tab="calc"><span class="dot">≡</span> Calculator</button>
+    <button class="tab" data-tab="guide"><span class="dot">✦</span> Guide</button>
+  </nav>
+
+  <main>
+    <!-- FLIPS -->
+    <section class="panel on" id="panel-flips">
+      <div class="chips" id="chips">
+        <button class="chip on" data-f="All">All</button>
+        <button class="chip" data-f="Watching">Watching</button>
+        <button class="chip" data-f="Bought">Bought</button>
+        <button class="chip" data-f="Listed">Listed</button>
+        <button class="chip" data-f="Sold">Sold</button>
+      </div>
+      <div id="flipList"></div>
+    </section>
+
+    <!-- CALCULATOR -->
+    <section class="panel" id="panel-calc">
+      <div class="calc-card">
+        <h2>Deal calculator</h2>
+        <p class="sub">Punch in the numbers before you buy. It strips out the fees so you see the real profit, not the fantasy one.</p>
+
+        <div class="toggle">
+          <button class="on" data-plat="local" id="platLocal">Local / cash</button>
+          <button data-plat="ebay" id="platEbay">eBay</button>
+        </div>
+
+        <div class="row2" style="margin-top:12px">
+          <div class="field"><label>Buy price (£)</label><input type="number" inputmode="decimal" id="cBuy" placeholder="0"></div>
+          <div class="field"><label>Sell price (£)</label><input type="number" inputmode="decimal" id="cSell" placeholder="0"></div>
+        </div>
+        <div class="field hide" id="postWrap"><label>Postage you'll pay (£)</label><input type="number" inputmode="decimal" id="cPost" value="4"></div>
+
+        <div class="result" id="calcResult">
+          <div class="rrow"><span class="rk">Fees</span><span class="rv mono" id="rFees">£0</span></div>
+          <div class="rrow"><span class="rk">You receive</span><span class="rv mono" id="rNet">£0</span></div>
+          <div class="rrow big"><span class="rk">Profit</span><span class="rv mono" id="rProfit">£0</span></div>
+          <div class="rrow"><span class="rk">Margin on buy</span><span class="rv mono" id="rMargin">0%</span></div>
+          <div class="verdict v-walk" id="verdict">Enter a buy and sell price.</div>
+        </div>
+      </div>
+      <p class="maxim">You make your money on the buy, not the sell.</p>
+    </section>
+
+    <!-- GUIDE -->
+    <section class="panel" id="panel-guide">
+      <div class="guide-hero">
+        <div class="eyebrow">The playbook</div>
+        <h2>Buy well, or don't buy.</h2>
+        <p>Everything here comes down to one idea: margin lives where other people can't see value. Be the one who knows more, and walk away from everything else.</p>
+      </div>
+      <div id="guide"></div>
+    </section>
+  </main>
+
+  <button class="fab" id="fab"><span class="plus">+</span> Add flip</button>
+
+  <!-- SHEET -->
+  <div class="scrim" id="scrim">
+    <div class="sheet" id="sheet">
+      <div class="grab"></div>
+      <h2 id="sheetTitle">Add flip</h2>
+      <div class="field"><label>What is it?</label><input type="text" id="fName" placeholder="MSI GTX 980, iPhone 14…"></div>
+      <div class="field">
+        <label>Category</label>
+        <select id="fCat">
+          <option>GPU</option><option>Phone</option><option>PC</option>
+          <option>Part</option><option>Tools</option><option>Other</option>
+        </select>
+      </div>
+      <div class="row2">
+        <div class="field"><label>Buy price (£)</label><input type="number" inputmode="decimal" id="fBuy" placeholder="0"></div>
+        <div class="field"><label>Target sell (£)</label><input type="number" inputmode="decimal" id="fTarget" placeholder="0"></div>
+      </div>
+      <div class="field">
+        <label>Status</label>
+        <div class="seg" id="fSeg">
+          <button data-s="Watching" class="on">Watching</button>
+          <button data-s="Bought">Bought</button>
+          <button data-s="Listed">Listed</button>
+          <button data-s="Sold">Sold</button>
+        </div>
+      </div>
+      <div class="row2 hide" id="soldWrap">
+        <div class="field"><label>Sold for (£)</label><input type="number" inputmode="decimal" id="fSold" placeholder="0"></div>
+        <div class="field"><label>Fees + postage (£)</label><input type="number" inputmode="decimal" id="fFees" placeholder="0"></div>
+      </div>
+      <div class="field"><label>Notes</label><textarea id="fNotes" placeholder="Battery 80%, untested, seller doesn't know what it is…"></textarea></div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="cancelBtn">Cancel</button>
+        <button class="btn btn-primary" id="saveBtn">Save flip</button>
+      </div>
+      <div class="del-row hide" id="delRow">
+        <button class="btn btn-danger" style="width:100%" id="deleteBtn">Delete this flip</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+const KEY='flipdeck:flips';
+let flips=[];
+let filter='All';
+let editingId=null;
+let formStatus='Watching';
+let plat='local';
+
+const $=id=>document.getElementById(id);
+const gbp=n=>{const v=Math.round(n);return (v<0?'-£':'£')+Math.abs(v).toLocaleString('en-GB');};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+
+/* ---------- storage ---------- */
+function load(){
+  try{const raw=localStorage.getItem(KEY); if(raw) flips=JSON.parse(raw);}
+  catch(e){ flips=[]; }
+  render();
+}
+function save(){
+  render();
+  try{ localStorage.setItem(KEY, JSON.stringify(flips)); }catch(e){}
+}
+
+/* ---------- maths ---------- */
+function profitOf(f){
+  if(f.status==='Sold' && f.sold!=null) return f.sold - f.buy - (f.fees||0);
+  return null;
+}
+function render(){
+  let net=0, tied=0, soldBuy=0, active=0;
+  flips.forEach(f=>{
+    const p=profitOf(f);
+    if(p!=null){ net+=p; soldBuy+=f.buy; }
+    if(f.status==='Bought'||f.status==='Listed'){ tied+=f.buy; }
+    if(f.status!=='Sold') active++;
+  });
+  $('netProfit').textContent=gbp(net);
+  $('netProfit').className='pnl-num mono '+(net>0?'pos':net<0?'neg':'');
+  $('tiedUp').textContent=gbp(tied);
+  $('roi').textContent=(soldBuy>0?Math.round(net/soldBuy*100):0)+'%';
+  $('roi').className='v mono '+(net>0?'pos':net<0?'neg':'');
+  $('active').textContent=active;
+  renderList();
+}
+function renderList(){
+  const list=$('flipList');
+  const shown=flips.filter(f=>filter==='All'||f.status===filter)
+                   .sort((a,b)=>b.created-a.created);
+  if(shown.length===0){
+    list.innerHTML=`<div class="empty"><h3>${flips.length?'Nothing here':'No flips yet'}</h3>
+      <p>${flips.length?'No flips with that status. Try another filter.':'Tap “Add flip” to log your first deal and start tracking your profit.'}</p></div>`;
+    return;
+  }
+  list.innerHTML=shown.map(f=>{
+    const p=profitOf(f);
+    const sellShown = f.status==='Sold' ? f.sold : f.target;
+    const sellLbl = f.status==='Sold' ? 'Sold for' : 'Target';
+    return `<button class="card" data-id="${f.id}">
+      <div class="card-top">
+        <div><div class="card-name">${esc(f.name||'Untitled')}</div><span class="cat">${f.cat}</span></div>
+        <span class="badge b-${f.status.toLowerCase()}">${f.status}</span>
+      </div>
+      <div class="card-nums">
+        <div><span class="lbl">Buy</span><span class="mono">${gbp(f.buy||0)}</span></div>
+        <span class="arrow mono">→</span>
+        <div><span class="lbl">${sellLbl}</span><span class="mono">${sellShown?gbp(sellShown):'—'}</span></div>
+      </div>
+      ${p!=null?`<div class="card-foot"><span class="lbl" style="margin:0">Profit</span>
+        <span class="profit-tag mono ${p>=0?'pos':'neg'}">${gbp(p)}</span></div>`:''}
+      ${f.notes?`<div class="note">${esc(f.notes)}</div>`:''}
+    </button>`;
+  }).join('');
+  list.querySelectorAll('.card').forEach(c=>c.onclick=()=>openSheet(c.dataset.id));
+}
+function esc(s){return (s||'').replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));}
+
+/* ---------- tabs ---------- */
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));
+  t.classList.add('on');
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('on'));
+  $('panel-'+t.dataset.tab).classList.add('on');
+  $('fab').style.display = t.dataset.tab==='flips' ? 'flex' : 'none';
+});
+
+/* ---------- filter ---------- */
+document.querySelectorAll('.chip').forEach(c=>c.onclick=()=>{
+  document.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));
+  c.classList.add('on'); filter=c.dataset.f; renderList();
+});
+
+/* ---------- sheet ---------- */
+function setFormStatus(s){
+  formStatus=s;
+  document.querySelectorAll('#fSeg button').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+  $('soldWrap').classList.toggle('hide', s!=='Sold');
+}
+document.querySelectorAll('#fSeg button').forEach(b=>b.onclick=()=>setFormStatus(b.dataset.s));
+
+function openSheet(id){
+  editingId=id||null;
+  if(id){
+    const f=flips.find(x=>x.id===id);
+    $('sheetTitle').textContent='Edit flip';
+    $('fName').value=f.name||''; $('fCat').value=f.cat;
+    $('fBuy').value=f.buy??''; $('fTarget').value=f.target??'';
+    $('fSold').value=f.sold??''; $('fFees').value=f.fees??'';
+    $('fNotes').value=f.notes||''; setFormStatus(f.status);
+    $('delRow').classList.remove('hide');
+  }else{
+    $('sheetTitle').textContent='Add flip';
+    ['fName','fBuy','fTarget','fSold','fFees','fNotes'].forEach(k=>$(k).value='');
+    $('fCat').value='GPU'; setFormStatus('Watching');
+    $('delRow').classList.add('hide');
+  }
+  $('scrim').classList.add('on');
+}
+function closeSheet(){$('scrim').classList.remove('on');}
+$('fab').onclick=()=>openSheet(null);
+$('cancelBtn').onclick=closeSheet;
+$('scrim').onclick=e=>{if(e.target===$('scrim'))closeSheet();};
+
+$('saveBtn').onclick=()=>{
+  const num=v=>{const n=parseFloat(v);return isNaN(n)?null:n;};
+  const data={
+    name:$('fName').value.trim(), cat:$('fCat').value,
+    buy:num($('fBuy').value)||0, target:num($('fTarget').value),
+    status:formStatus, sold:formStatus==='Sold'?num($('fSold').value):null,
+    fees:formStatus==='Sold'?(num($('fFees').value)||0):0,
+    notes:$('fNotes').value.trim()
+  };
+  if(!data.name && data.buy===0){closeSheet();return;}
+  if(editingId){
+    const f=flips.find(x=>x.id===editingId); Object.assign(f,data);
+  }else{
+    flips.push({id:uid(),created:Date.now(),...data});
+  }
+  closeSheet(); save();
+};
+$('deleteBtn').onclick=()=>{
+  flips=flips.filter(x=>x.id!==editingId); closeSheet(); save();
+};
+
+/* ---------- calculator ---------- */
+function calc(){
+  const buy=parseFloat($('cBuy').value)||0;
+  const sell=parseFloat($('cSell').value)||0;
+  const post=parseFloat($('cPost').value)||0;
+  let fees=0, net=sell;
+  if(plat==='ebay'){ fees = sell>0 ? sell*0.128 + 0.30 : 0; net = sell - fees - post; }
+  const profit = net - buy;
+  const margin = buy>0 ? profit/buy*100 : 0;
+  $('rFees').textContent=gbp(fees);
+  $('rNet').textContent=gbp(net);
+  $('rProfit').textContent=gbp(profit);
+  $('rProfit').className='rv mono '+(profit>=0?'pos':'neg');
+  $('rMargin').textContent=Math.round(margin)+'%';
+  const v=$('verdict');
+  if(buy===0||sell===0){v.className='verdict v-walk';v.textContent='Enter a buy and sell price.';return;}
+  if(profit>=40 || (margin>=30 && profit>=20)){
+    v.className='verdict v-strong';v.textContent='Strong flip. The margin survives the fees — worth your time.';
+  }else if(profit>=15){
+    v.className='verdict v-thin';v.textContent='Thin. Push the buy price down or sell local to dodge fees.';
+  }else{
+    v.className='verdict v-walk';v.textContent='Walk away. No real margin here once fees and hassle are counted.';
+  }
+}
+['cBuy','cSell','cPost'].forEach(id=>$(id).addEventListener('input',calc));
+function setPlat(p){
+  plat=p;
+  $('platLocal').classList.toggle('on',p==='local');
+  $('platEbay').classList.toggle('on',p==='ebay');
+  $('postWrap').classList.toggle('hide',p!=='ebay');
+  calc();
+}
+$('platLocal').onclick=()=>setPlat('local');
+$('platEbay').onclick=()=>setPlat('ebay');
+
+/* ---------- guide content ---------- */
+const GUIDE=[
+  {t:'The golden rule',b:`<strong>Your profit is made when you buy, not when you sell.</strong> A great seller can't rescue a bad buy price. So be patient — walk away from nine deals and pounce on the tenth.
+    <ul><li>Margin lives in <strong>inefficiency</strong>: where the seller doesn't know the value, where there's friction most people avoid, or where you simply know more.</li>
+    <li>Rough target: <strong>buy at 50–65% of what it really resells for.</strong> If you can't, leave it.</li></ul>`},
+  {t:'Check the real price first',b:`Asking prices are fantasy. Sold prices are truth.
+    <ul><li>On eBay, search the item then tick <strong>“Sold items”</strong>. That's what it actually goes for.</li>
+    <li>CeX prices are a handy bracket: what they <strong>sell</strong> for is the ceiling, what they <strong>pay</strong> is near the floor. Your private resale sits in between.</li>
+    <li>Then knock off ~13% eBay fees + postage before you call anything a deal.</li></ul>`},
+  {t:'Before you buy a phone',b:`<ul><li class="warn-li"><span class="warn">iCloud / Find My OFF.</span> Make them factory reset it in front of you and boot to the “Hello” screen. If it asks for their password and they can't clear it — walk. It's locked or stolen.</li>
+    <li><strong>IMEI check</strong> (dial *#06#) on a blacklist checker — not lost, stolen or barred.</li>
+    <li><strong>Battery health</strong> — confirm the real figure. Watch for an “Unknown Part” warning (dodgy aftermarket battery, spooks buyers).</li>
+    <li><strong>Face ID works</strong> and screen/cameras are clean. Face ID failing tanks resale.</li>
+    <li>Confirm it's actually <strong>unlocked</strong>.</li></ul>`},
+  {t:'Before you buy a GPU',b:`<ul><li><strong>Confirm the exact model.</strong> The sticker's on the card, or get them to screenshot Task Manager → GPU. A 1650 vs a 1660 Super is a £50 swing.</li>
+    <li class="warn-li"><span class="warn">See it power on and show a picture.</span> “Don't know the specs” sometimes means “it's dead.” A dead card is worth a tenner.</li>
+    <li>Be wary of ex-mining cards and check fans spin.</li>
+    <li>Avoid 4GB cards as “upgrades” — same VRAM wall.</li></ul>`},
+  {t:'Before you buy a whole PC',b:`<ul><li><strong>Get the GPU, CPU and RAM</strong> before anything — right-click Start → System, and Task Manager → GPU. The GPU decides the value.</li>
+    <li>See it <strong>boot and run</strong> before money moves.</li>
+    <li>Watch for an “F” CPU (no onboard graphics — there must be a dedicated card) and tiny SSDs.</li>
+    <li>A complete used machine usually beats buying loose parts — the seller already ate the depreciation.</li></ul>`},
+  {t:'Where YOUR money is',b:`Play to your edge, not the crowd's.
+    <ul><li><strong>Mispriced PCs & GPUs</strong> — you can read a spec sheet, most sellers can't.</li>
+    <li><strong>Power tools</strong> — you're a tradesman. You know what's good, what it's worth, and you've got buyers. Most flippers can't tell a worn drill from a sharp one. Big edge.</li>
+    <li><strong>Faulty-but-fixable</strong> gear bought cheap.</li>
+    <li class="warn-li"><span class="warn">Not</span> clean iPhones at the going Facebook rate — the margin's already priced out.</li></ul>`},
+  {t:'Negotiating like a pro',b:`Haggle hard, but with <strong>honest</strong> leverage — never invented faults.
+    <ul><li>Lead with real points: can't test it, old card, battery degraded, cash today, collected.</li>
+    <li>Local flipping is a repeat game. A seller who feels mugged off never sells to you again, and word gets round. Keep the door open.</li>
+    <li>“I'm taking a risk, give us it for £X cash and it's gone today” works better than talking it down dishonestly.</li></ul>`},
+  {t:'What to avoid',b:`<ul><li>Buying anything you can't test working in person.</li>
+    <li>Sending deposits for unseen, unknown-spec gear.</li>
+    <li>Tying up all your cash in one item — keep a buffer for the next deal.</li>
+    <li>Ancient kit priced like it's modern, and AI-edited listing photos hiding the real condition.</li></ul>`}
+];
+$('guide').innerHTML=GUIDE.map(g=>`<div class="acc"><button class="acc-head">${g.t}<span class="ic">+</span></button><div class="acc-body">${g.b}</div></div>`).join('');
+document.querySelectorAll('.acc-head').forEach(h=>h.onclick=()=>h.parentElement.classList.toggle('open'));
+
+/* ---------- go ---------- */
+load();
+calc();
+</script>
+</body>
+</html>
